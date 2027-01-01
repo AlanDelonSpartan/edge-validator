@@ -93,6 +93,14 @@ The market did the work, not the strategy.
 
 **CSV candles:** `date` and `close`. Dates can be ISO 8601 or Unix time.
 
+## From an AI coding agent
+
+The repository includes an [agent skill](skills/edge-validator/SKILL.md). Install it, then ask your agent to check a backtest:
+
+```bash
+npx skills add AlanDelonSpartan/edge-validator
+```
+
 ## From Python
 
 ```python
