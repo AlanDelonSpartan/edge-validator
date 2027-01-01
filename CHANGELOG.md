@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Agent skill: coding agents can run the check and explain the verdict.
+
 ## 0.2.0
 
 - Website: run the check in a browser, in English or Russian, without uploading the file.
