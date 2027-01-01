@@ -15,7 +15,7 @@ EDGE, NO_EDGE, INSUFFICIENT = "EDGE", "NO EDGE", "INSUFFICIENT DATA"
 class Report:
     verdict: str
     trades: int
-    win_rate: float
+    win_rate: float  # trades that closed exactly flat are left out
     break_even_win_rate: float | None
     expectancy: float
     ci_low: float
@@ -139,7 +139,7 @@ def validate(
     report = Report(
         verdict=NO_EDGE,
         trades=n,
-        win_rate=float((x > 0).mean()),
+        win_rate=len(wins) / max(1, len(wins) + len(losses)),
         break_even_win_rate=break_even,
         expectancy=mean,
         ci_low=ci_low,

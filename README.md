@@ -2,10 +2,13 @@
 
 **Is your backtest a real edge, or just luck?**
 
+**[Try it in your browser](https://alandelonspartan.github.io/edge-validator/)**, on a phone or a computer. There is nothing to install, and your file is not uploaded anywhere.
+
 Edge Validator reads the trades from a backtest and answers with one of three verdicts:
 `EDGE`, `NO EDGE` or `INSUFFICIENT DATA`, with the reasons in plain words.
 
-It reads Freqtrade backtest exports directly, and a simple CSV from any other tool.
+It reads Freqtrade backtest exports directly (checked against the sample exports in the Freqtrade repository),
+and a simple CSV from any other tool.
 
 ## Why
 
@@ -14,7 +17,7 @@ In our simulation the winner passed a normal significance test **58%** of the ti
 Once Edge Validator was told that 20 variants had been tried, that fell to **7%**
 (500 simulated searches, `examples/calibration.py`).
 
-## Install
+## Install the command line tool
 
 Needs Python 3.10 or newer.
 
@@ -123,12 +126,7 @@ This is a research tool, not financial advice.
 ## Contributing
 
 Issues and pull requests are welcome, above all backtests where the verdict looks wrong.
-Please remove account details before sharing files.
-
-```bash
-pip install -e ".[dev]"
-pytest
-```
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
