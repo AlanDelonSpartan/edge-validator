@@ -5,7 +5,7 @@ import zipfile
 import numpy as np
 import pytest
 
-from edge_validator import Candles, Trade, load_candles, load_trades, validate
+from edge_validator import Candles, Trade, list_strategies, load_candles, load_trades, validate
 from edge_validator.cli import main
 
 
@@ -134,6 +134,29 @@ def test_several_strategies_need_a_choice(tmp_path):
     with pytest.raises(ValueError, match="choose one"):
         load_trades(path)
     assert len(load_trades(path, "B")) == 2
+    assert list_strategies(path) == ["A", "B"]
+
+
+def test_json_that_is_not_a_backtest(tmp_path):
+    path = tmp_path / "r.json"
+    path.write_text("[1, 2]")
+    assert list_strategies(path) == []
+    with pytest.raises(ValueError, match="not a Freqtrade"):
+        load_trades(path)
+
+
+@pytest.mark.parametrize("name", ["broken.json", "broken.zip"])
+def test_damaged_files_give_a_clear_error(tmp_path, name):
+    path = tmp_path / name
+    path.write_bytes(b"{oops")
+    with pytest.raises(ValueError, match="damaged"):
+        load_trades(path)
+
+
+def test_flat_trades_do_not_distort_the_win_rate():
+    report = validate(make([0.02, 0, 0, -0.01]), min_trades=2)
+    assert report.win_rate == 0.5
+    assert report.break_even_win_rate == pytest.approx(1 / 3)
 
 
 def test_bad_profit_is_refused(tmp_path):

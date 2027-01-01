@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edge Validator: real edge or just luck?</title>
+<meta name="description" content="Free check for trading backtests. Runs in your browser, nothing is uploaded.">
+<meta property="og:title" content="Edge Validator: real edge or just luck?">
+<meta property="og:description" content="Free check for trading backtests. Runs in your browser, nothing is uploaded.">
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#f6f7f5;--ink:#17211c;--soft:#56635c;--line:#cfd6d1;--field:#fff;--act:#14523a;--act-ink:#fff;--good:#14693f;--bad:#a5281f;--wait:#855500;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#111714;--ink:#e9eeeb;--soft:#a0aea6;--line:#34403a;--field:#1a221e;--act:#8fd6b2;--act-ink:#0c1a13;--good:#7fd6a6;--bad:#ff9c90;--wait:#f0c265;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:640px;margin:0 auto;padding:20px 18px 56px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:28px}
+header strong{font-size:17px}
+h1{font-size:clamp(30px,8vw,42px);line-height:1.1;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+p{margin:0 0 14px}.soft{color:var(--soft)}
+a{color:var(--act)}
+label,legend{display:block;font-weight:600;margin:0 0 6px;padding:0}
+.hint{color:var(--soft);font-size:15px;margin:6px 0 0}
+.row{margin:0 0 22px}
+input,select,button{font:inherit;color:inherit;min-height:46px;border-radius:8px}
+input,select{width:100%;padding:9px 12px;background:var(--field);border:1px solid var(--line)}
+button{padding:9px 16px;background:transparent;border:1px solid var(--line);cursor:pointer}
+#go{width:100%;background:var(--act);border-color:var(--act);color:var(--act-ink);font-weight:650}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.examples{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 28px}
+#status{min-height:26px;margin:14px 0 0}
+#out{border-top:1px solid var(--line);margin-top:22px;padding-top:24px}
+#verdict{font-size:clamp(30px,9vw,44px);line-height:1.1;font-weight:750;letter-spacing:-.02em;margin:0 0 8px}
+.EDGE{color:var(--good)}.NO{color:var(--bad)}.INSUFFICIENT{color:var(--wait)}
+h2{font-size:19px;margin:26px 0 8px}
+ul{margin:0;padding-left:22px}li{margin:0 0 6px}
+table{width:100%;border-collapse:collapse}td{padding:9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:14px}
+footer{margin-top:40px;font-size:15px;color:var(--soft)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header><strong>Edge Validator</strong><button id="lang" type="button" lang="ru">Русский</button></header>
+<h1 data-t="h1"></h1>
+<p data-t="lead"></p>
+<p class="soft" data-t="private"></p>
+<div class="examples"><button type="button" data-ex="bull_market" data-t="ex1"></button><button type="button" data-ex="real_edge" data-t="ex2"></button></div>
+<form id="form">
+<div class="row"><label for="file" data-t="file"></label><input id="file" type="file" accept=".csv,.json,.zip" required><p class="hint" data-t="fileHint"></p></div>
+<div class="row" id="stratRow" hidden><label for="strat" data-t="strat"></label><select id="strat"></select></div>
+<div class="row"><label for="trials" data-t="trials"></label><input id="trials" type="number" inputmode="numeric" min="1" max="1000" value="1" required><p class="hint" data-t="trialsHint"></p></div>
+<div class="row"><label for="candles" data-t="candles"></label><input id="candles" type="file" accept=".csv"><p class="hint" data-t="candlesHint"></p></div>
+<div class="row" id="pairRow" hidden><label for="pair" data-t="pair"></label><input id="pair" placeholder="BTC/USDT" autocomplete="off"></div>
+<button id="go" data-t="go"></button>
+</form>
+<p id="status" role="status"></p>
+<section id="out" hidden tabindex="-1">
+<p id="verdict"></p><p id="meaning"></p>
+<div id="whyBox"><h2 data-t="why"></h2><ul id="why"></ul></div>
+<h2 data-t="numbers"></h2><table><tbody id="rows"></tbody></table>
+<div id="warnBox"><h2 data-t="warn"></h2><ul id="warn"></ul></div>
+</section>
+<footer><p data-t="foot"></p><p><a href="https://github.com/AlanDelonSpartan/edge-validator" data-t="code"></a> · <a href="https://github.com/AlanDelonSpartan/edge-validator/issues" data-t="issue"></a></p></footer>
+</main>
+<script type="module">
+const PY = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
+const T = {
+en:{h1:"Real edge, or just luck?",lead:"Load the trades from your backtest. You get a plain answer and the reasons behind it.",private:"Your file stays on this device. The check runs in your browser.",ex1:"Example: lucky in a bull market",ex2:"Example: real edge",file:"Backtest trades",fileHint:"Freqtrade export (.zip or .json), or a CSV with a profit_ratio column, where 0.01 means +1% after fees.",strat:"Strategy",trials:"How many variants did you try?",trialsHint:"Count every strategy and setting you tested before picking this one.",candles:"Price candles (optional)",candlesHint:"CSV with date and close. Shows whether the market did the work for you.",pair:"Which pair are the candles for?",go:"Check my backtest",why:"Why",numbers:"Numbers",warn:"Keep in mind",foot:"A research tool, not financial advice. A good result does not promise future profit.",code:"Source code",issue:"Report a problem",
+load:"Loading the calculator. The first time can take a while…",run:"Checking…",fail:"Could not load the calculator. Check your connection and try again.",err:"Could not read this: ",
+EDGE:["EDGE","Luck is an unlikely explanation for this result."],"NO EDGE":["NO EDGE","These trades do not show an edge."],"INSUFFICIENT DATA":["NOT ENOUGH DATA","There are too few trades to tell."],
+rows:["Trades","Win rate","Break-even win rate","Average trade","95% interval","Profit factor","Largest drawdown, summed","How often luck does this well","Recent trades, average","Random entries, average"]},
+ru:{h1:"Преимущество или просто везение?",lead:"Загрузите сделки из бэктеста. Вы получите понятный ответ и причины.",private:"Файл остаётся на вашем устройстве. Проверка идёт прямо в браузере.",ex1:"Пример: повезло на росте",ex2:"Пример: есть преимущество",file:"Сделки из бэктеста",fileHint:"Экспорт Freqtrade (.zip или .json) либо CSV со столбцом profit_ratio, где 0.01 это +1% после комиссий.",strat:"Стратегия",trials:"Сколько вариантов вы перебрали?",trialsHint:"Считайте все стратегии и настройки, которые проверили до этой.",candles:"Свечи цены (необязательно)",candlesHint:"CSV со столбцами date и close. Покажет, не заработал ли за вас сам рынок.",pair:"Для какой пары эти свечи?",go:"Проверить бэктест",why:"Почему",numbers:"Цифры",warn:"Учтите",foot:"Это инструмент для исследований, а не финансовый совет. Хороший результат не обещает прибыль в будущем.",code:"Исходный код",issue:"Сообщить об ошибке",
+load:"Загружаю калькулятор. В первый раз это может занять время…",run:"Проверяю…",fail:"Не удалось загрузить калькулятор. Проверьте интернет и попробуйте ещё раз.",err:"Не удалось прочитать: ",
+EDGE:["ПОХОЖЕ НА ПРЕИМУЩЕСТВО","Везением такой результат объяснить трудно."],"NO EDGE":["НЕ ДОКАЗАНО","Эти сделки не показывают преимущества."],"INSUFFICIENT DATA":["МАЛО ДАННЫХ","Сделок слишком мало, чтобы судить."],
+rows:["Сделок","Доля прибыльных","Нужно для нуля","Средняя сделка","Интервал 95%","Profit factor","Макс. просадка, сумма","Как часто везение даёт такое же","Последние сделки, среднее","Случайные входы, среднее"]}};
+// Python explains itself in English; these patterns give the same sentences in Russian.
+const RU = [
+[/^the average trade loses money$/,()=>"средняя сделка убыточна"],
+[/^luck explains this result too easily \(adjusted p = (.+)\)$/,m=>`такой результат легко объяснить везением (p с поправкой = ${m[1]})`],
+[/^the most recent (.+) of trades lose money$/,m=>`последние ${m[1]} сделок убыточны`],
+[/^random entries do about as well \(p = (.+)\)$/,m=>`случайные входы дают примерно то же (p = ${m[1]})`],
+[/^only (\d+) trades, at least (\d+) required$/,m=>`сделок всего ${m[1]}, нужно не меньше ${m[2]}`],
+[/^no trades matched the candles/,()=>"ни одна сделка не совпала со свечами, сравнение со случайными входами пропущено"],
+[/^no candles given/,()=>"свечи не загружены: прибыль мог дать просто растущий рынок"],
+[/^all profit comes from the best (\d+)/,m=>`вся прибыль пришла от лучших сделок (${m[1]} шт.)`],
+[/^close dates missing/,()=>"нет дат закрытия: считаю, что сделки идут по порядку"],
+[/^trials = 1/,()=>"указан 1 вариант: если пробовали больше, введите настоящее число"],
+[/^the file is damaged/,()=>"файл повреждён или это не настоящий .json / .zip"],
+[/^no backtest result|not a Freqtrade/,()=>"внутри нет результата бэктеста Freqtrade"],
+[/^need at least two trades$/,()=>"нужно хотя бы две сделки"],
+[/^each trade needs/,()=>"в каждой сделке нужен столбец profit_ratio"],
+[/^several pairs/,()=>"в сделках несколько пар: напишите, для какой из них свечи"],
+[/^missing column (.+)$/,m=>`нет столбца ${m[1]}`]];
+const $=id=>document.getElementById(id);
+let lang=(navigator.language||"").startsWith("ru")?"ru":"en", last=null, state="", ready=null, py;
+const say=s=>{if(lang==="ru")for(const[r,f]of RU){const m=s.match(r);if(m)return f(m)}return s};
+function setLang(){document.documentElement.lang=lang;document.querySelectorAll("[data-t]").forEach(e=>e.textContent=T[lang][e.dataset.t]);$("lang").textContent=lang==="ru"?"English":"Русский";$("lang").lang=lang==="ru"?"en":"ru";showState();if(last)show(false)}
+function showState(){const[k,x]=Array.isArray(state)?state:[state,""];$("status").textContent=k?T[lang][k]+(x?say(x):""):""}
+const setState=s=>{state=s;showState()};
+function start(){return ready??=(async()=>{const{loadPyodide}=await import(PY+"pyodide.mjs");py=await loadPyodide({indexURL:PY});await py.loadPackage("numpy");py.FS.mkdirTree("/app/edge_validator");
+for(const f of["edge_validator/__init__.py","edge_validator/core.py","edge_validator/loaders.py","bridge.py"]){const r=await fetch(f);if(!r.ok)throw Error(f);py.FS.writeFile("/app/"+f,await r.text())}
+py.runPython("import sys; sys.path.insert(0,'/app'); import bridge")})().catch(e=>{ready=null;console.error(e);throw e})}
+const call=(name,...a)=>{const b=py.pyimport("bridge"),f=b[name];try{return JSON.parse(f(...a))}finally{f.destroy();b.destroy()}};
+const ext=n=>(n.match(/\.(csv|json|zip)$/i)?.[1]||"bad").toLowerCase();
+async function put(file,name){const p=`/app/${name}.${ext(file.name)}`;py.FS.writeFile(p,new Uint8Array(await file.arrayBuffer()));return p}
+const pct=v=>v==null?"–":(v>0?"+":"")+(v*100).toFixed(3)+"%", rate=v=>v==null?"–":(v*100).toFixed(1)+"%";
+function list(id,box,items){$(id).replaceChildren(...items.map(s=>Object.assign(document.createElement("li"),{textContent:say(s)})));$(box).hidden=!items.length}
+function show(focus=true){const r=last,t=T[lang];$("verdict").textContent=t[r.verdict][0];$("verdict").className=r.verdict.split(" ")[0];$("meaning").textContent=t[r.verdict][1];
+const v=[r.trades,rate(r.win_rate),rate(r.break_even_win_rate),pct(r.expectancy),pct(r.ci_low)+" … "+pct(r.ci_high),r.profit_factor?.toFixed(2)??"–",rate(r.max_drawdown),r.p_adjusted<.0001?"<0.01%":(r.p_adjusted*100).toFixed(2)+"%",pct(r.holdout_expectancy)];
+if(r.random_expectancy!=null)v.push(pct(r.random_expectancy));
+$("rows").replaceChildren(...v.map((x,i)=>{const tr=document.createElement("tr");tr.insertCell().textContent=t.rows[i];tr.insertCell().textContent=x;return tr}));
+list("why","whyBox",r.reasons);list("warn","warnBox",r.warnings);$("out").hidden=false;if(focus){$("out").focus({preventScroll:true});$("out").scrollIntoView({block:"start"})}}
+const busy=on=>document.querySelectorAll("#go,[data-ex]").forEach(b=>b.disabled=on);
+async function check(file,candle,trials,strategy,pair){busy(true);$("out").hidden=true;last=null;
+try{setState("load");try{await start()}catch{setState("fail");return}setState("run");await new Promise(r=>setTimeout(r,30));
+const p=await put(file,"trades"),c=candle?await put(candle,"candles"):"";const res=call("run",p,strategy,trials,c,pair);
+if(res.error){setState(["err",res.error]);return}setState("");last=res.report;show()}catch(e){setState(["err",String(e.message||e)])}finally{busy(false)}}
+$("lang").onclick=()=>{lang=lang==="ru"?"en":"ru";setLang()};
+$("candles").onchange=()=>{$("pairRow").hidden=!$("candles").files.length};
+$("file").onchange=async()=>{$("stratRow").hidden=true;$("strat").replaceChildren();const f=$("file").files[0];if(!f||ext(f.name)==="csv")return;
+try{setState("load");await start();const res=call("inspect",await put(f,"trades"));if(res.error){setState(["err",res.error]);return}const names=res.names;$("strat").replaceChildren(...names.map(n=>new Option(n,n)));$("stratRow").hidden=names.length<2;setState("")}catch(e){setState(py?["err",String(e.message||e).trim().split("\n").pop()]:"fail")}};
+$("form").onsubmit=e=>{e.preventDefault();check($("file").files[0],$("candles").files[0],+$("trials").value,$("strat").value,$("pair").value.trim())};
+document.querySelectorAll("[data-ex]").forEach(b=>b.onclick=async()=>{const n=b.dataset.ex;busy(true);setState("load");try{const[a,c]=await Promise.all(["trades","candles"].map(async k=>{const r=await fetch(`examples/${n}_${k}.csv`);if(!r.ok)throw Error();return new File([await r.blob()],k+".csv")}));check(a,c,1,"","DEMO/USDT")}catch{setState("fail");busy(false)}});
+setLang();
+</script>
+</body>
+</html>

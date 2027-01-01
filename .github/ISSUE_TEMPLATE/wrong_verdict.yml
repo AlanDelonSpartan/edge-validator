@@ -1,0 +1,22 @@
+name: The verdict looks wrong
+description: Tell us about a backtest that got a surprising answer
+body:
+  - type: markdown
+    attributes:
+      value: Please remove account details before attaching files.
+  - type: textarea
+    id: output
+    attributes:
+      label: Output of Edge Validator
+    validations:
+      required: true
+  - type: input
+    id: trials
+    attributes:
+      label: How many variants did you try?
+  - type: textarea
+    id: why
+    attributes:
+      label: What did you expect, and why?
+    validations:
+      required: true

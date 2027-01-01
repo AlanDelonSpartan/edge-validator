@@ -64,7 +64,7 @@ def _trade(row: dict) -> Trade:
 
 
 def _pick(data: dict, strategy: str | None) -> list[dict]:
-    strategies = data.get("strategy")
+    strategies = data.get("strategy") if isinstance(data, dict) else None
     if not isinstance(strategies, dict) or not strategies:
         raise ValueError("no 'strategy' section: not a Freqtrade backtest export")
     if strategy is None:
@@ -76,6 +76,31 @@ def _pick(data: dict, strategy: str | None) -> list[dict]:
     return strategies[strategy]["trades"]
 
 
+def _read_export(path: Path) -> dict:
+    try:
+        if path.suffix.lower() == ".json":
+            return json.loads(path.read_text(encoding="utf-8"))
+        with zipfile.ZipFile(path) as archive:
+            for name in sorted(archive.namelist()):
+                if name.endswith(".json"):
+                    data = json.loads(archive.read(name))
+                    if isinstance(data, dict) and isinstance(data.get("strategy"), dict):
+                        return data
+    except (UnicodeDecodeError, json.JSONDecodeError, zipfile.BadZipFile) as error:
+        raise ValueError("the file is damaged or is not a real .json / .zip file") from error
+    raise ValueError("no backtest result found inside the zip")
+
+
+def list_strategies(path: str | Path) -> list[str]:
+    """Strategy names inside a Freqtrade export. Empty for a CSV file."""
+    path = Path(path)
+    if path.suffix.lower() not in (".json", ".zip"):
+        return []
+    data = _read_export(path)
+    found = data.get("strategy") if isinstance(data, dict) else None
+    return sorted(found) if isinstance(found, dict) else []
+
+
 def load_trades(path: str | Path, strategy: str | None = None) -> list[Trade]:
     """Load trades from .csv, or from a Freqtrade .json / .zip backtest export."""
     path = Path(path)
@@ -83,20 +108,8 @@ def load_trades(path: str | Path, strategy: str | None = None) -> list[Trade]:
     if suffix == ".csv":
         with path.open(newline="", encoding="utf-8-sig") as handle:
             rows = list(csv.DictReader(handle))
-    elif suffix == ".json":
-        rows = _pick(json.loads(path.read_text(encoding="utf-8")), strategy)
-    elif suffix == ".zip":
-        rows = None
-        with zipfile.ZipFile(path) as archive:
-            for name in sorted(archive.namelist()):
-                if not name.endswith(".json"):
-                    continue
-                data = json.loads(archive.read(name))
-                if isinstance(data, dict) and isinstance(data.get("strategy"), dict):
-                    rows = _pick(data, strategy)
-                    break
-        if rows is None:
-            raise ValueError("no backtest result found inside the zip")
+    elif suffix in (".json", ".zip"):
+        rows = _pick(_read_export(path), strategy)
     else:
         raise ValueError(f"unsupported file type {suffix!r}: use .csv, .json or .zip")
     trades = [_trade(row) for row in rows]
